@@ -11,6 +11,7 @@ Usage:
 
 import argparse
 import os
+from typing import Optional
 import numpy as np
 
 import pychrono as chrono
@@ -52,9 +53,16 @@ class SpatiallyVaryingFlatTerrain(veh.ChTerrain):
         return float(self._mu_fn(loc))
 
 
-def make_scenario1_mu_fn(path: ConstantRadiusPath, ice_start_s: float, mu_high: float, mu_low: float):
-    """Dry asphalt (mu_high) transitioning abruptly to ice (mu_low) mid-corner."""
+def make_scenario1_mu_fn(
+    path: ConstantRadiusPath,
+    ice_start_s: float,
+    ice_end_s: Optional[float],
+    mu_high: float,
+    mu_low: float,
+):
+    """Dry asphalt (mu_high) with an ice patch (mu_low) on [ice_start_s, ice_end_s)."""
     ice_start_theta = ice_start_s / path.R
+    ice_end_theta = (ice_end_s / path.R) if ice_end_s is not None else float("inf")
 
     def _mu_fn(loc):
         dx = loc.x
@@ -62,7 +70,8 @@ def make_scenario1_mu_fn(path: ConstantRadiusPath, ice_start_s: float, mu_high: 
         theta = np.arctan2(dx, -dy)
         if theta < -0.5:
             theta += 2.0 * np.pi
-        return float(mu_low if theta >= ice_start_theta else mu_high)
+        in_ice = (theta >= ice_start_theta) and (theta < ice_end_theta)
+        return float(mu_low if in_ice else mu_high)
 
     return _mu_fn
 
@@ -116,7 +125,7 @@ class PyChronoBMWE90Plant:
 
         if scenario_id == 1:
             mu_fn = make_scenario1_mu_fn(
-                path, self.cfg.ice_start_s, mu_high_terr, mu_low_terr
+                path, self.cfg.ice_start_s, self.cfg.ice_end_s, mu_high_terr, mu_low_terr
             )
             self.terrain = SpatiallyVaryingFlatTerrain(mu_fn)
         else:

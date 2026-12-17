@@ -144,7 +144,7 @@ def plot_scenario_results(
     # Figure 1: Friction Estimation Diagnostics (mu_hat, lambda_ff, P, Gates)
     # -------------------------------------------------------------------------
     fig1, axes1 = plt.subplots(3, 1, figsize=(10, 8), sharex=True)
-    ref_mode = next(iter(results.keys()))
+    ref_mode = "oracle" if "oracle" in results else next(iter(results.keys()))
     axes1[0].plot(results[ref_mode]["t"], results[ref_mode]["mu_true"], "k--", lw=2.0, label="True $\\mu$")
 
     for mode, log in results.items():

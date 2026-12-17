@@ -5,7 +5,7 @@ Dugoff estimator, Friction-Adaptive NMPC, and simulation scenarios.
 """
 
 from dataclasses import dataclass
-from typing import Tuple
+from typing import Optional, Tuple
 
 
 @dataclass
@@ -155,9 +155,10 @@ class ScenarioConfig:
     v_ref: float
     mu_high: float        # Target effective peak adhesion (dry)
     mu_low: float         # Target effective peak adhesion (ice/snow)
-    # Scenario 1 (Mid-Corner Friction Drop)
+    # Scenario 1 (Mid-Corner Friction Drop & Recovery)
     corner_radius: float = 45.0
     ice_start_s: float = 50.0
+    ice_end_s: Optional[float] = None
     # Scenario 2 (Low-Slip Cruise to DLC)
     dlc_start_s: float = 60.0
     dlc_length: float = 70.0
@@ -174,6 +175,7 @@ def get_scenario_config(scenario_id: int) -> ScenarioConfig:
             mu_low=0.35,
             corner_radius=45.0,
             ice_start_s=40.0,
+            ice_end_s=80.0,
         )
     elif scenario_id == 2:
         return ScenarioConfig(
@@ -183,7 +185,7 @@ def get_scenario_config(scenario_id: int) -> ScenarioConfig:
             mu_high=0.85,
             mu_low=0.25,
             dlc_start_s=80.0,
-            dlc_length=60.0,
+            dlc_length=80.0,
             dlc_width=3.5,
         )
     raise ValueError(f"Unknown scenario_id: {scenario_id}. Choose 1 or 2.")
