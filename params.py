@@ -15,7 +15,7 @@ class VehicleParams:
     Iz: float = 3864.0         # Yaw moment of inertia [kg*m^2]
     lf: float = 1.4116         # CG to front axle distance [m]
     lr: float = 1.3529         # CG to rear axle distance [m]
-    h_cg: float = 0.1449       # CG height [m]
+    h_cg: float = 0.4949       # CG height [m]
     g: float = 9.81            # Gravity [m/s^2]
 
     # Wheel & tire nominal parameters (per-axle stiffnesses for single-track model)
