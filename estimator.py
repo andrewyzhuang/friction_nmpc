@@ -115,6 +115,9 @@ class SlipGatedVFFRLSEstimator:
         self.omega_diff = LowPassDifferentiator(ep.dt, ep.lpf_cutoff_hz, shape=(4,))
         self.ax_lpf = LowPassFilter(ep.dt, ep.lpf_cutoff_hz, shape=())
         self.ay_lpf = LowPassFilter(ep.dt, ep.lpf_cutoff_hz, shape=())
+        self.kin_lpf = LowPassFilter(ep.dt, ep.lpf_cutoff_hz, shape=(4,))
+        self.omega_lpf = LowPassFilter(ep.dt, ep.lpf_cutoff_hz, shape=(4,))
+        self.torque_lpf = LowPassFilter(ep.dt, ep.lpf_cutoff_hz, shape=(4,))
         self.reset()
 
     def reset(self):
@@ -125,6 +128,9 @@ class SlipGatedVFFRLSEstimator:
         self.omega_diff.reset()
         self.ax_lpf.reset()
         self.ay_lpf.reset()
+        self.kin_lpf.reset()
+        self.omega_lpf.reset()
+        self.torque_lpf.reset()
 
     def update(self, meas: SensorMeasurement) -> EstimatorOutput:
         vp, ep = self.vp, self.ep
@@ -144,6 +150,11 @@ class SlipGatedVFFRLSEstimator:
         omega_dot = self.omega_diff.update(meas.omega_w)
         ax_filt = float(self.ax_lpf.update(meas.ax))
         ay_filt = float(self.ay_lpf.update(meas.ay))
+        vx_f, vy_f, r_f, delta_f = self.kin_lpf.update(
+            [meas.vx, meas.vy, meas.r, meas.delta]
+        )
+        omega_filt = self.omega_lpf.update(meas.omega_w)
+        torque_filt = self.torque_lpf.update(meas.torque_w)
 
         if first_step:
             return EstimatorOutput(
@@ -162,13 +173,13 @@ class SlipGatedVFFRLSEstimator:
         Fz_f, Fz_r = axle_normal_loads_np(ax_filt, vp)
 
         # Wheel longitudinal forces from rotational dynamics: I_w * omega_dot = T_w - R_e * F_{x,w}
-        Fx_wheels = (meas.torque_w - vp.Iw * omega_dot) / vp.Re
+        Fx_wheels = (torque_filt - vp.Iw * omega_dot) / vp.Re
         Fx_f_meas = float(Fx_wheels[0] + Fx_wheels[1])
         Fx_r_meas = float(Fx_wheels[2] + Fx_wheels[3])
 
         # Planar rigid-body equilibrium for axle lateral forces (Eq. 2-3)
-        cd = np.cos(meas.delta)
-        td = np.tan(meas.delta)
+        cd = np.cos(delta_f)
+        td = np.tan(delta_f)
         Fy_f_meas = (vp.m * ay_filt * vp.lr + vp.Iz * r_dot) / (vp.L * cd) - Fx_f_meas * td
         Fy_r_meas = (vp.m * ay_filt * vp.lf - vp.Iz * r_dot) / vp.L
 
@@ -177,14 +188,14 @@ class SlipGatedVFFRLSEstimator:
 
         # Direct axle slip-angle tangents (Eq. 4)
         tan_af, tan_ar = axle_slip_tangents_np(
-            meas.vx, meas.vy, meas.r, meas.delta, vp, v_eps=ep.v_eps
+            vx_f, vy_f, r_f, delta_f, vp, v_eps=ep.v_eps
         )
 
         # Effective axle longitudinal slip ratios (Eq. 5)
-        vxf = meas.vx * cd + (meas.vy + vp.lf * meas.r) * np.sin(meas.delta)
-        vxr = meas.vx
-        omega_f_bar = 0.5 * (meas.omega_w[0] + meas.omega_w[1])
-        omega_r_bar = 0.5 * (meas.omega_w[2] + meas.omega_w[3])
+        vxf = vx_f * cd + (vy_f + vp.lf * r_f) * np.sin(delta_f)
+        vxr = vx_f
+        omega_f_bar = 0.5 * (omega_filt[0] + omega_filt[1])
+        omega_r_bar = 0.5 * (omega_filt[2] + omega_filt[3])
         kappa_f = effective_slip_ratio_np(omega_f_bar, vxf, vp, ep.v_eps, ep.eps_kappa)
         kappa_r = effective_slip_ratio_np(omega_r_bar, vxr, vp, ep.v_eps, ep.eps_kappa)
 
@@ -211,11 +222,11 @@ class SlipGatedVFFRLSEstimator:
         # ---------------------------------------------------------------------
         if self.mode == "ungated_rls":
             # Baseline (iii): un-gated fixed-forgetting RLS (always active when moving)
-            gate_f = int(meas.vx >= ep.v_min)
-            gate_r = int(meas.vx >= ep.v_min)
+            gate_f = int(vx_f >= ep.v_min)
+            gate_r = int(vx_f >= ep.v_min)
         else:
             gate_f = int(
-                (meas.vx >= ep.v_min)
+                (vx_f >= ep.v_min)
                 and (s_slip_f >= ep.s_min)
                 and (
                     (f_meas_f < ep.gamma_sat)
@@ -224,7 +235,7 @@ class SlipGatedVFFRLSEstimator:
                 )
             )
             gate_r = int(
-                (meas.vx >= ep.v_min)
+                (vx_f >= ep.v_min)
                 and (s_slip_r >= ep.s_min)
                 and (
                     (f_meas_r < ep.gamma_sat)
@@ -281,7 +292,7 @@ class SlipGatedVFFRLSEstimator:
             # -----------------------------------------------------------------
             self.lam_ff = 1.0
             if self.mode == "proposed":
-                alpha_rec = 1.0 - np.exp(-max(meas.vx, 0.0) * ep.dt / ep.d_rec)
+                alpha_rec = 1.0 - np.exp(-max(vx_f, 0.0) * ep.dt / ep.d_rec)
                 self.mu_hat += alpha_rec * max(ep.mu_nom - self.mu_hat, 0.0)
                 self.P += alpha_rec * max(ep.P_rec - self.P, 0.0)
                 self.P = float(np.clip(self.P, ep.P_min, ep.P_max))

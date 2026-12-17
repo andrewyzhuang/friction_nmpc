@@ -67,30 +67,30 @@ class EstimatorParams:
     mu_max: float = 1.20       # Upper physical clamp [-]
 
     # Normalized (dimensionless) VFF-RLS forgetting & covariance parameters
-    lam_min: float = 0.80      # Minimum forgetting factor (fast drop tracking)
+    lam_min: float = 0.86      # Minimum forgetting factor (fast drop tracking)
     lam_max: float = 0.99      # Maximum forgetting factor (steady-state noise filtering)
-    sigma_e: float = 0.08      # Dimensionless innovation scale (in mu units) [-]
-    P_init: float = 0.15       # Initial scalar covariance [-]
+    sigma_e: float = 0.14      # Dimensionless innovation scale (in mu units) [-]
+    P_init: float = 0.12       # Initial scalar covariance [-]
     P_min: float = 2e-3        # Covariance lower bound [-] (strictly < P_inf ~= 0.008)
     P_max: float = 2.0         # Covariance upper bound [-]
 
     # Excitation gate thresholds (Eq. 17)
     v_min: float = 3.0         # Minimum longitudinal velocity [m/s]
-    s_min: float = 0.015       # Minimum combined slip to condition f_meas [-]
-    s_th: float = 0.08         # High-slip unconditional gate threshold [-]
-    gamma_sat: float = 0.85    # Force shortfall saturation ratio threshold [-]
-    lam_gate: float = 0.90     # Predicted Dugoff lambda gate threshold (strictly < 1.0) [-]
+    s_min: float = 0.032       # Minimum combined slip to condition f_meas [-]
+    s_th: float = 0.100         # High-slip unconditional gate threshold [-]
+    gamma_sat: float = 0.65    # Force shortfall saturation ratio threshold [-]
+    lam_gate: float = 0.72     # Predicted Dugoff lambda gate threshold (strictly < 1.0) [-]
     F_eps: float = 250.0       # Small force floor for f_meas [N]
     v_eps: float = 0.5         # Velocity floor for slip ratio [m/s]
     eps_kappa: float = 0.05    # Lockup singularity margin [-]
 
     # Linear-regime distance-based upward relaxation (Eq. 18-20)
     mu_nom: float = 0.85       # Nominal dry-road prior [-]
-    d_rec: float = 220.0       # Recovery distance constant [m]
+    d_rec: float = 500.0       # Recovery distance constant [m]
     P_rec: float = 0.10        # Readiness covariance during recovery [-]
 
     # Low-pass derivative filter cutoff frequency [Hz] for r_dot and omega_dot
-    lpf_cutoff_hz: float = 8.0
+    lpf_cutoff_hz: float = 4.5
 
     # Fixed forgetting factor used for the un-gated baseline (Section II.D.3)
     fixed_rls_lam: float = 0.97
